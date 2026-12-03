@@ -2,6 +2,8 @@ package ru.watercolor.academy
 
 import android.app.Activity
 import android.app.AlertDialog
+import android.content.Intent
+import android.net.Uri
 import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
@@ -9,11 +11,13 @@ import android.os.Bundle
 import android.view.Gravity
 import android.view.View
 import android.widget.Button
+import android.widget.EditText
+import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.SeekBar
 import android.widget.TextView
-import android.widget.Toast
+import android.text.InputType
 
 class MainActivity : Activity() {
     private val paper = Color.rgb(247, 242, 235)
@@ -30,6 +34,8 @@ class MainActivity : Activity() {
     private var secondPigment = 2
     private var ratio = 50
     private val prefs by lazy { getSharedPreferences("academy_progress", MODE_PRIVATE) }
+    private val galleryPrefs by lazy { getSharedPreferences("academy_gallery", MODE_PRIVATE) }
+    private val requestArtwork = 2026
 
     private val lessons = AcademyCurriculum.lessons
 
@@ -65,6 +71,9 @@ class MainActivity : Activity() {
         root.addView(infoCard("01  Наблюдай", "Смотри на предмет, а не на условный символ. Замечай силуэт, свет, тень и отношения цветов."))
         root.addView(infoCard("02  Делай пробы", "Перед картиной проверяй оттенок, влажность кисти и поведение пигмента на обрезке той же бумаги."))
         root.addView(infoCard("03  Веди дневник", "Фотографируй этюды при дневном свете и записывай краски, бумагу и приёмы. Так виден реальный прогресс."))
+        root.addView(sectionTitle("ТВОИ РАБОТЫ", "Галерея и дневник художника"))
+        root.addView(galleryCard())
+        root.addView(journalCard())
         root.addView(space(12))
         root.addView(text("Версия 0.1.0  •  Учебная основа работает офлайн", 12, muted).apply { gravity = Gravity.CENTER })
     }
@@ -178,6 +187,101 @@ class MainActivity : Activity() {
         secondName.text = "${b.name} · ${b.note}"
         ratioLabel.text = "Пропорция: ${ratio}% первого / ${100 - ratio}% второго"
         mixLabel.text = "Приближённый экранный цвет  •  #%06X".format(0xFFFFFF and color)
+    }
+
+    private fun galleryCard(): View {
+        val box = card()
+        box.addView(text("Локальная галерея этюдов", 16, ink, true))
+        box.addView(text("Фотографии остаются на устройстве. Для добавления выбери снимок своей работы.", 13, muted).apply { setPadding(0, dp(5), 0, dp(8)) })
+        val add = Button(this).apply {
+            text = "Добавить фотографию работы"
+            setOnClickListener {
+                val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+                    addCategory(Intent.CATEGORY_OPENABLE)
+                    type = "image/*"
+                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION)
+                }
+                startActivityForResult(intent, requestArtwork)
+            }
+        }
+        box.addView(add)
+        val images = galleryPrefs.getStringSet("artworks", emptySet())?.toList().orEmpty()
+        if (images.isEmpty()) {
+            box.addView(text("Пока нет сохранённых работ. Добавь первый этюд после практики.", 12, muted))
+        } else {
+            val strip = android.widget.HorizontalScrollView(this).apply { isHorizontalScrollBarEnabled = false }
+            val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+            images.forEach { raw ->
+                val preview = ImageView(this).apply {
+                    scaleType = ImageView.ScaleType.CENTER_CROP
+                    try { setImageURI(Uri.parse(raw)) } catch (_: Exception) { setBackgroundColor(Color.LTGRAY) }
+                    setOnClickListener {
+                        val large = ImageView(this@MainActivity).apply {
+                            setImageURI(Uri.parse(raw))
+                            adjustViewBounds = true
+                            scaleType = ImageView.ScaleType.FIT_CENTER
+                        }
+                        AlertDialog.Builder(this@MainActivity)
+                            .setView(large)
+                            .setPositiveButton("Закрыть", null)
+                            .setNegativeButton("Удалить из галереи") { _, _ ->
+                                val updated = images.toMutableSet().apply { remove(raw) }
+                                galleryPrefs.edit().putStringSet("artworks", updated).apply()
+                                buildScreen()
+                            }
+                            .show()
+                    }
+                }
+                row.addView(preview, LinearLayout.LayoutParams(dp(116), dp(142)).apply { marginEnd = dp(9) })
+            }
+            strip.addView(row)
+            box.addView(strip)
+            box.addView(text("Сохранено работ: ${images.size}", 12, muted).apply { setPadding(0, dp(7), 0, 0) })
+        }
+        return box
+    }
+
+    private fun journalCard(): View {
+        val box = card()
+        box.addView(text("Заметки и рефлексия", 16, ink, true))
+        val note = galleryPrefs.getString("journal_note", "").orEmpty()
+        box.addView(text(if (note.isBlank()) "Записывай наблюдения: какие пигменты использовала, сколько было воды, что удалось и что стоит повторить." else note, 13, muted).apply { setPadding(0, dp(6), 0, dp(8)) })
+        box.addView(Button(this).apply {
+            text = "Записать заметку"
+            setOnClickListener {
+                val editor = EditText(this@MainActivity).apply {
+                    inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
+                    minLines = 4
+                    setText(galleryPrefs.getString("journal_note", "").orEmpty())
+                    hint = "Материалы, наблюдения, ошибки и следующий шаг…"
+                }
+                AlertDialog.Builder(this@MainActivity)
+                    .setTitle("Дневник художника")
+                    .setView(editor)
+                    .setPositiveButton("Сохранить") { _, _ ->
+                        galleryPrefs.edit().putString("journal_note", editor.text.toString().trim()).apply()
+                        buildScreen()
+                    }
+                    .setNegativeButton("Отмена", null)
+                    .show()
+            }
+        })
+        return box
+    }
+
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode != requestArtwork || resultCode != RESULT_OK) return
+        val uri = data?.data ?: return
+        try {
+            contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        } catch (_: SecurityException) {
+            // Некоторые провайдеры не поддерживают постоянный доступ; URI всё равно сохраняется.
+        }
+        val saved = galleryPrefs.getStringSet("artworks", emptySet())?.toMutableSet() ?: mutableSetOf()
+        saved.add(uri.toString())
+        galleryPrefs.edit().putStringSet("artworks", saved).apply()
+        buildScreen()
     }
 
     private fun infoCard(title: String, body: String): View {
