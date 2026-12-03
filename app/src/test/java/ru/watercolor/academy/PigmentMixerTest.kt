@@ -78,6 +78,17 @@ class PigmentMixerTest {
     }
 
     @Test
+    fun pigmentCatalogueContainsUsableNamesAndProperties() {
+        assertTrue(PigmentMixer.pigments.size >= 8)
+        PigmentMixer.pigments.forEach { pigment ->
+            assertTrue(pigment.name.isNotBlank())
+            assertTrue(pigment.transparency.isNotBlank())
+            assertTrue(pigment.granulation.isNotBlank())
+            assertTrue(pigment.staining.isNotBlank())
+        }
+    }
+
+    @Test
     fun invalidPigmentHexIsRejected() {
         assertThrows(IllegalArgumentException::class.java) {
             PigmentMixer.mix("red", "#0000FF", 0.5f)
