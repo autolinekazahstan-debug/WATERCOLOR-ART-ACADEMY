@@ -81,6 +81,8 @@ class MainActivity : Activity() {
         root.addView(mixerCard())
         root.addView(triPigmentCard())
         root.addView(pigmentCatalogCard())
+        root.addView(sectionTitle("ПРАКТИЧЕСКИЕ ПРОЕКТЫ", "Работа от натуры к авторской серии"))
+        root.addView(projectsCard())
         root.addView(sectionTitle("ПРАКТИКА", "Как заниматься эффективно"))
         root.addView(infoCard("01  Наблюдай", "Смотри на предмет, а не на условный символ. Замечай силуэт, свет, тень и отношения цветов."))
         root.addView(infoCard("02  Делай пробы", "Перед картиной проверяй оттенок, влажность кисти и поведение пигмента на обрезке той же бумаги."))
@@ -335,6 +337,46 @@ class MainActivity : Activity() {
             group.addView(row)
         }
         return group
+    }
+
+    private fun projectsCard(): View {
+        val group = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        group.addView(text("Шесть последовательных проектов дополняют учебные занятия. Каждый выполняется настоящими материалами на акварельной бумаге.", 13, muted))
+        PracticeProjects.all.forEachIndexed { index, project ->
+            val completed = prefs.getBoolean("project_$index", false)
+            val item = card()
+            val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+            val number = text("%02d".format(index + 1), 16, accent, true)
+            row.addView(number, LinearLayout.LayoutParams(dp(38), -2))
+            val labels = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; layoutParams = LinearLayout.LayoutParams(0, -2, 1f) }
+            labels.addView(text(project.title, 15, ink, true))
+            labels.addView(text(project.focus, 11, muted))
+            row.addView(labels)
+            row.addView(text(if (completed) "✓" else "Открыть", 12, if (completed) Color.rgb(55, 125, 92) else accent, true))
+            item.addView(row)
+            item.setOnClickListener { showProject(index, project) }
+            group.addView(item)
+        }
+        val completed = PracticeProjects.all.indices.count { prefs.getBoolean("project_$it", false) }
+        group.addView(text("Завершено проектов: $completed из ${PracticeProjects.all.size}", 12, muted).apply {
+            setPadding(dp(4), dp(8), 0, 0)
+        })
+        return group
+    }
+
+    private fun showProject(index: Int, project: PracticeProject) {
+        val completed = prefs.getBoolean("project_$index", false)
+        val stages = project.stages.mapIndexed { step, value -> "${step + 1}. $value" }.joinToString("\n")
+        val message = "ЦЕЛЬ\n${project.objective}\n\nМАТЕРИАЛЫ\n${project.materials}\n\nПОСЛЕДОВАТЕЛЬНОСТЬ\n$stages\n\nСАМОПРОВЕРКА\n${project.selfCheck}"
+        AlertDialog.Builder(this)
+            .setTitle(project.title)
+            .setMessage(message)
+            .setPositiveButton(if (completed) "Снять отметку" else "Проект выполнен") { _, _ ->
+                prefs.edit().putBoolean("project_$index", !completed).apply()
+                buildScreen()
+            }
+            .setNegativeButton("Вернуться", null)
+            .show()
     }
 
     private fun pigmentCatalogCard(): View {
