@@ -11,6 +11,8 @@ import android.os.Bundle
 import android.view.Gravity
 import android.view.View
 import android.widget.Button
+import android.widget.ArrayAdapter
+import android.widget.Spinner
 import android.widget.EditText
 import android.widget.ImageView
 import android.widget.LinearLayout
@@ -18,6 +20,8 @@ import android.widget.ScrollView
 import android.widget.SeekBar
 import android.widget.TextView
 import android.text.InputType
+import org.json.JSONArray
+import org.json.JSONObject
 
 class MainActivity : Activity() {
     private val paper = Color.rgb(247, 242, 235)
@@ -30,11 +34,19 @@ class MainActivity : Activity() {
     private lateinit var ratioLabel: TextView
     private lateinit var firstName: TextView
     private lateinit var secondName: TextView
+    private lateinit var triMixPreview: View
+    private lateinit var triMixLabel: TextView
+    private lateinit var triRatioLabel: TextView
+    private lateinit var triWaterLabel: TextView
+    private var triPigments = intArrayOf(0, 2, 6)
+    private var triParts = intArrayOf(40, 35, 25)
+    private var waterDilution = 20
     private var firstPigment = 0
     private var secondPigment = 2
     private var ratio = 50
     private val prefs by lazy { getSharedPreferences("academy_progress", MODE_PRIVATE) }
     private val galleryPrefs by lazy { getSharedPreferences("academy_gallery", MODE_PRIVATE) }
+    private val labPrefs by lazy { getSharedPreferences("academy_lab", MODE_PRIVATE) }
     private val requestArtwork = 2026
 
     private val lessons = AcademyCurriculum.lessons
@@ -67,6 +79,7 @@ class MainActivity : Activity() {
         root.addView(sectionTitle("ЦВЕТОВАЯ ЛАБОРАТОРИЯ", "Исследуй смешивание"))
         root.addView(text("Выбери два пигмента и меняй пропорцию. Экранная смесь учебная и приблизительная: окончательный оттенок проверяй на бумаге своими красками.", 13, muted))
         root.addView(mixerCard())
+        root.addView(triPigmentCard())
         root.addView(sectionTitle("ПРАКТИКА", "Как заниматься эффективно"))
         root.addView(infoCard("01  Наблюдай", "Смотри на предмет, а не на условный символ. Замечай силуэт, свет, тень и отношения цветов."))
         root.addView(infoCard("02  Делай пробы", "Перед картиной проверяй оттенок, влажность кисти и поведение пигмента на обрезке той же бумаги."))
@@ -155,6 +168,172 @@ class MainActivity : Activity() {
         box.addView(mixLabel)
         updateMix()
         return box
+    }
+
+    private fun triPigmentCard(): View {
+        val box = card()
+        box.addView(text("РАСШИРЕННАЯ СМЕСЬ", 11, accent, true))
+        box.addView(text("Три пигмента и разбавление водой", 17, ink, true).apply { setPadding(0, dp(4), 0, dp(6)) })
+        box.addView(text("Доли задают относительное количество краски. Вода осветляет цифровую пробу; реальная акварель зависит от пигмента, бумаги и техники.", 12, muted))
+        val pigments = PigmentMixer.pigments
+        repeat(3) { slot ->
+            box.addView(text("ПИГМЕНТ ${slot + 1}", 10, muted, true).apply { setPadding(0, dp(10), 0, 0) })
+            val spinner = Spinner(this)
+            val adapter = ArrayAdapter(this, android.R.layout.simple_spinner_item, pigments.map { it.name }).apply {
+                setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item)
+            }
+            spinner.adapter = adapter
+            spinner.setSelection(triPigments[slot].coerceIn(pigments.indices))
+            spinner.onItemSelectedListener = object : android.widget.AdapterView.OnItemSelectedListener {
+                override fun onItemSelected(parent: android.widget.AdapterView<*>?, view: View?, position: Int, id: Long) {
+                    triPigments[slot] = position
+                    updateTriMix()
+                }
+                override fun onNothingSelected(parent: android.widget.AdapterView<*>?) {}
+            }
+            box.addView(spinner)
+            val amount = TextView(this).apply { textSize = 12f; setTextColor(muted) }
+            amount.text = "Количество: ${triParts[slot]} условных частей"
+            box.addView(amount)
+            val bar = SeekBar(this).apply {
+                max = 100
+                progress = triParts[slot]
+                progressTintList = android.content.res.ColorStateList.valueOf(accent)
+                thumbTintList = android.content.res.ColorStateList.valueOf(accent)
+                setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+                    override fun onProgressChanged(seekBar: SeekBar?, value: Int, fromUser: Boolean) {
+                        triParts[slot] = value
+                        amount.text = "Количество: $value условных частей"
+                        updateTriMix()
+                    }
+                    override fun onStartTrackingTouch(seekBar: SeekBar?) {}
+                    override fun onStopTrackingTouch(seekBar: SeekBar?) {}
+                })
+            }
+            box.addView(bar)
+        }
+        triWaterLabel = text("", 12, muted, true).apply { setPadding(0, dp(8), 0, 0) }
+        box.addView(triWaterLabel)
+        box.addView(SeekBar(this).apply {
+            max = 100
+            progress = waterDilution
+            progressTintList = android.content.res.ColorStateList.valueOf(accent)
+            thumbTintList = android.content.res.ColorStateList.valueOf(accent)
+            setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+                override fun onProgressChanged(seekBar: SeekBar?, value: Int, fromUser: Boolean) {
+                    waterDilution = value
+                    updateTriMix()
+                }
+                override fun onStartTrackingTouch(seekBar: SeekBar?) {}
+                override fun onStopTrackingTouch(seekBar: SeekBar?) {}
+            })
+        })
+        triRatioLabel = text("", 12, muted, true).apply { setPadding(0, dp(8), 0, 0) }
+        box.addView(triRatioLabel)
+        triMixPreview = View(this).apply { background = rounded(Color.WHITE, 14) }
+        box.addView(triMixPreview, LinearLayout.LayoutParams(-1, dp(70)).apply { topMargin = dp(8) })
+        triMixLabel = text("", 12, muted).apply { setPadding(0, dp(5), 0, dp(8)) }
+        box.addView(triMixLabel)
+        box.addView(Button(this).apply {
+            text = "Сохранить рецепт смеси"
+            setOnClickListener { saveTriRecipe() }
+        })
+        box.addView(savedTriRecipesView())
+        updateTriMix()
+        return box
+    }
+
+    private fun updateTriMix() {
+        if (!::triMixPreview.isInitialized) return
+        val selected = triPigments.indices.map { slot ->
+            PigmentMixer.Component(PigmentMixer.pigments[triPigments[slot]].hex, triParts[slot].toFloat())
+        }
+        val color = try {
+            PigmentMixer.mixMany(selected, waterDilution / 100f)
+        } catch (_: IllegalArgumentException) {
+            Color.WHITE
+        }
+        triMixPreview.setBackground(rounded(color, 14))
+        triWaterLabel.text = "Разбавление водой: $waterDilution%"
+        triRatioLabel.text = "Доли пигментов: ${triParts.joinToString(" : ")}"
+        triMixLabel.text = if (triParts.all { it == 0 }) "Добавь хотя бы одну долю пигмента" else
+            "Учебное приближение  •  #%06X".format(0xFFFFFF and color)
+    }
+
+    private fun saveTriRecipe() {
+        if (triParts.all { it == 0 }) {
+            AlertDialog.Builder(this).setMessage("Укажи количество хотя бы одного пигмента.").setPositiveButton("Понятно", null).show()
+            return
+        }
+        val nameInput = EditText(this).apply {
+            hint = "Например, приглушённый зелёный"
+            setSingleLine(true)
+        }
+        AlertDialog.Builder(this)
+            .setTitle("Название рецепта")
+            .setView(nameInput)
+            .setPositiveButton("Сохранить") { _, _ ->
+                val name = nameInput.text.toString().trim().ifBlank { "Моя смесь" }
+                val recipes = readTriRecipes()
+                recipes.put(JSONObject().apply {
+                    put("name", name)
+                    put("pigments", JSONArray(triPigments.toList()))
+                    put("parts", JSONArray(triParts.toList()))
+                    put("water", waterDilution)
+                })
+                labPrefs.edit().putString("tri_recipes", recipes.toString()).apply()
+                buildScreen()
+            }
+            .setNegativeButton("Отмена", null)
+            .show()
+    }
+
+    private fun readTriRecipes(): JSONArray = try {
+        JSONArray(labPrefs.getString("tri_recipes", "[]"))
+    } catch (_: Exception) {
+        JSONArray()
+    }
+
+    private fun savedTriRecipesView(): View {
+        val group = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        group.addView(text("СОХРАНЁННЫЕ РЕЦЕПТЫ", 10, accent, true).apply { setPadding(0, dp(14), 0, dp(5)) })
+        val recipes = readTriRecipes()
+        if (recipes.length() == 0) {
+            group.addView(text("Здесь появятся твои проверенные сочетания и пропорции.", 12, muted))
+            return group
+        }
+        for (index in 0 until recipes.length()) {
+            val recipe = recipes.optJSONObject(index) ?: continue
+            val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+            val name = text(recipe.optString("name", "Моя смесь"), 13, ink, true)
+            row.addView(name, LinearLayout.LayoutParams(0, -2, 1f))
+            row.addView(Button(this).apply {
+                text = "Загрузить"
+                setOnClickListener {
+                    val p = recipe.optJSONArray("pigments") ?: JSONArray()
+                    val parts = recipe.optJSONArray("parts") ?: JSONArray()
+                    if (p.length() == 3 && parts.length() == 3) {
+                        for (slot in 0..2) {
+                            triPigments[slot] = p.optInt(slot).coerceIn(PigmentMixer.pigments.indices)
+                            triParts[slot] = parts.optInt(slot).coerceIn(0, 100)
+                        }
+                        waterDilution = recipe.optInt("water", 0).coerceIn(0, 100)
+                        buildScreen()
+                    }
+                }
+            })
+            row.addView(Button(this).apply {
+                text = "Удалить"
+                setOnClickListener {
+                    val updated = JSONArray()
+                    for (i in 0 until recipes.length()) if (i != index) updated.put(recipes.get(i))
+                    labPrefs.edit().putString("tri_recipes", updated.toString()).apply()
+                    buildScreen()
+                }
+            })
+            group.addView(row)
+        }
+        return group
     }
 
     private fun pigmentChoices(first: Boolean): View {
