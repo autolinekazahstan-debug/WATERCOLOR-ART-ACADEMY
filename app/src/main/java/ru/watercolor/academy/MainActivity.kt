@@ -31,34 +31,7 @@ class MainActivity : Activity() {
     private var ratio = 50
     private val prefs by lazy { getSharedPreferences("academy_progress", MODE_PRIVATE) }
 
-    private data class Lesson(val title: String, val subtitle: String, val duration: String, val body: String, val task: String)
-
-    private val lessons = listOf(
-        Lesson("Знакомство с акварелью", "Бумага, краски, кисти и вода", "20 мин",
-            "Акварель строится на прозрачных слоях. Белизна бумаги создаёт самые светлые места, поэтому белые участки часто оставляют незакрашенными. Подготовь бумагу, две ёмкости с водой, салфетку и кисти.",
-            "На отдельном листе сделай 5 мазков разной ширины и 5 пятен с разным количеством воды. Подпиши, что получилось."),
-        Lesson("Цветовой круг", "Основные, составные и дополнительные цвета", "25 мин",
-            "Начни с трёх основных цветов: жёлтого, красного и синего. Из пар получаются оранжевый, зелёный и фиолетовый. У разных пигментов характер отличается, поэтому один и тот же рецепт может давать разные результаты.",
-            "Нарисуй цветовой круг на бумаге и заполни сектора реальными смесями из своего набора."),
-        Lesson("Контроль воды", "Сухая, влажная и залитая кисть", "30 мин",
-            "Количество воды меняет край мазка, прозрачность и растекание. Сначала научись замечать блеск поверхности бумаги: лужа, равномерный влажный блеск и почти сухая поверхность ведут себя по-разному.",
-            "Сделай три одинаковых мазка: почти сухой кистью, влажной и сильно наполненной водой. Сравни края и насыщенность."),
-        Lesson("Ровная заливка и градиент", "От насыщенного цвета к светлому", "35 мин",
-            "Для ровной заливки держи влажный край и работай достаточно быстро, не возвращаясь многократно на подсыхающий участок. Для градиента постепенно добавляй чистую воду.",
-            "Выполни две полосы: ровную заливку и плавный переход от тёмного к светлому."),
-        Lesson("Мокрым по мокрому", "Мягкие переходы и атмосферные пятна", "35 мин",
-            "Сначала равномерно увлажни бумагу чистой водой. Добавляй цвет, пока поверхность блестит, но на ней нет луж. Пигмент будет мягко расползаться. На степень растекания влияют бумага, вода и пигмент.",
-            "Нарисуй мягкое небо с двумя облаками, используя не более трёх цветов."),
-        Lesson("Мокрым по сухому", "Чёткие края и форма", "35 мин",
-            "Наноси влажный мазок на сухую бумагу. Край будет заметнее и управляемее. Эта техника подходит для деталей, лепестков, стеблей и переднего плана.",
-            "Нарисуй пять листьев разной формы, оставляя между ними чистые просветы."),
-        Lesson("Прозрачные слои", "Лессировка без грязи", "40 мин",
-            "Накладывай новый прозрачный слой только после полного высыхания предыдущего. Так можно углублять тон, строить тени и менять оттенок без плотного непрозрачного слоя.",
-            "Напиши три перекрывающихся цветных прямоугольника, каждый раз дожидаясь высыхания."),
-        Lesson("Первый ботанический этюд", "Листья, стебли и простая композиция", "45 мин",
-            "Сначала изучи силуэт растения и направление роста. Лёгкий набросок делай без нажима. Начни с крупных светлых пятен, затем добавь средние тона и несколько акцентов.",
-            "Напиши веточку с тремя листьями с натуры. Сфотографируй результат для личной галереи.")
-    )
+    private val lessons = AcademyCurriculum.lessons
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -82,7 +55,7 @@ class MainActivity : Activity() {
         root.addView(text("Профессиональное обучение. От первого мазка до собственной серии работ.", 15, muted))
         root.addView(space(18))
         root.addView(heroCard())
-        root.addView(sectionTitle("ТВОЯ ПРОГРАММА", "Первые шаги"))
+        root.addView(sectionTitle("ТВОЯ ПРОГРАММА", "12 недель академической практики"))
         root.addView(text("Уроки выстроены последовательно. Читай объяснение, выполняй упражнение настоящими красками и отмечай завершённое.", 14, muted))
         lessons.forEachIndexed { index, lesson -> root.addView(lessonCard(index, lesson)) }
         root.addView(sectionTitle("ЦВЕТОВАЯ ЛАБОРАТОРИЯ", "Исследуй смешивание"))
@@ -101,7 +74,7 @@ class MainActivity : Activity() {
         box.addView(text("ПЛАН НА 12 НЕДЕЛЬ", 11, Color.WHITE, true))
         box.addView(text("От основ к самостоятельной работе", 21, Color.WHITE, true).apply { setPadding(0, dp(8), 0, dp(8)) })
         val done = lessons.indices.count { prefs.getBoolean("lesson_$it", false) }
-        box.addView(text("Выполнено первых уроков: $done из ${lessons.size}", 13, Color.rgb(250, 235, 239)))
+        box.addView(text("Выполнено занятий: $done из ${lessons.size}", 13, Color.rgb(250, 235, 239)))
         val bar = android.widget.ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
             max = lessons.size
             progress = done
@@ -113,7 +86,7 @@ class MainActivity : Activity() {
         return box
     }
 
-    private fun lessonCard(index: Int, lesson: Lesson): View {
+    private fun lessonCard(index: Int, lesson: AcademyLesson): View {
         val done = prefs.getBoolean("lesson_$index", false)
         val box = card()
         val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
@@ -121,7 +94,7 @@ class MainActivity : Activity() {
         row.addView(number, LinearLayout.LayoutParams(dp(42), -2))
         val titles = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; layoutParams = LinearLayout.LayoutParams(0, -2, 1f) }
         titles.addView(text(lesson.title, 16, ink, true))
-        titles.addView(text(lesson.subtitle, 12, muted))
+        titles.addView(text("Неделя ${lesson.week} · ${lesson.subtitle}", 12, muted))
         row.addView(titles)
         row.addView(text(if (done) "✓" else lesson.duration, 12, if (done) Color.rgb(55, 125, 92) else muted, true))
         box.addView(row)
@@ -129,11 +102,11 @@ class MainActivity : Activity() {
         return box
     }
 
-    private fun showLesson(index: Int, lesson: Lesson) {
+    private fun showLesson(index: Int, lesson: AcademyLesson) {
         val completed = prefs.getBoolean("lesson_$index", false)
         AlertDialog.Builder(this)
             .setTitle(lesson.title)
-            .setMessage("${lesson.body}\n\nПРАКТИЧЕСКОЕ ЗАДАНИЕ\n${lesson.task}\n\nПосле выполнения отметь урок как завершённый. Не торопись: в акварели важны наблюдение и контроль воды.")
+            .setMessage("${lesson.body}\n\nПРАКТИЧЕСКОЕ ЗАДАНИЕ\n${lesson.task}\n\nКРИТЕРИИ САМОПРОВЕРКИ\n${lesson.selfCheck}\n\nПосле выполнения отметь урок как завершённый. Не торопись: в акварели важны наблюдение и контроль воды.")
             .setPositiveButton(if (completed) "Отметить заново" else "Урок выполнен") { _, _ ->
                 prefs.edit().putBoolean("lesson_$index", !completed).apply()
                 buildScreen()
