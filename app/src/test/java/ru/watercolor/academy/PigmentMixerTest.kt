@@ -28,6 +28,56 @@ class PigmentMixerTest {
     }
 
     @Test
+    fun threePigmentsCanBeMixedUsingRelativeParts() {
+        val two = PigmentMixer.mixMany(
+            listOf(
+                PigmentMixer.Component("#FF0000", 1f),
+                PigmentMixer.Component("#0000FF", 1f)
+            )
+        )
+        val three = PigmentMixer.mixMany(
+            listOf(
+                PigmentMixer.Component("#FF0000", 1f),
+                PigmentMixer.Component("#0000FF", 1f),
+                PigmentMixer.Component("#FFFF00", 1f)
+            )
+        )
+        assertTrue(two != three)
+    }
+
+    @Test
+    fun zeroWaterKeepsPigmentMixtureAndFullDilutionBecomesWhite() {
+        val components = listOf(
+            PigmentMixer.Component("#9D294B", 2f),
+            PigmentMixer.Component("#344A9A", 1f),
+            PigmentMixer.Component("#B9823B", 1f)
+        )
+        assertEquals(PigmentMixer.mixMany(components, 0f), PigmentMixer.mixMany(components, -1f))
+        assertEquals(0xFFFFFFFF.toInt(), PigmentMixer.mixMany(components, 1f))
+    }
+
+    @Test
+    fun relativePartsAreNormalized() {
+        val oneToTwo = PigmentMixer.mixMany(
+            listOf(PigmentMixer.Component("#F3D34A", 1f), PigmentMixer.Component("#344A9A", 2f))
+        )
+        val twoToFour = PigmentMixer.mixMany(
+            listOf(PigmentMixer.Component("#F3D34A", 2f), PigmentMixer.Component("#344A9A", 4f))
+        )
+        assertEquals(oneToTwo, twoToFour)
+    }
+
+    @Test
+    fun invalidMultiPigmentWeightsAreRejected() {
+        assertThrows(IllegalArgumentException::class.java) {
+            PigmentMixer.mixMany(listOf(PigmentMixer.Component("#F3D34A", 0f)))
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            PigmentMixer.mixMany(listOf(PigmentMixer.Component("#F3D34A", -1f)))
+        }
+    }
+
+    @Test
     fun invalidPigmentHexIsRejected() {
         assertThrows(IllegalArgumentException::class.java) {
             PigmentMixer.mix("red", "#0000FF", 0.5f)
