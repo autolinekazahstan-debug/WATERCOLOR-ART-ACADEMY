@@ -1,5 +1,7 @@
 package ru.watercolor.academy
 
+import kotlin.math.exp
+import kotlin.math.ln
 import kotlin.math.roundToInt
 
 /**
@@ -21,23 +23,32 @@ object PigmentMixer {
         Pigment("Сиена жжёная", "#8B4934", "Земляной пигмент")
     )
 
+    /** Returns an opaque Android-compatible ARGB color without depending on Android APIs. */
     fun mix(firstHex: String, secondHex: String, firstPart: Float): Int {
         val t = firstPart.coerceIn(0f, 1f)
-        val a = android.graphics.Color.parseColor(firstHex)
-        val b = android.graphics.Color.parseColor(secondHex)
-        fun channel(x: Int, y: Int): Int {
-            val ax = x / 255.0
-            val by = y / 255.0
-            // Approximate reflectance multiplication with concentration weights.
-            val reflectance = (ax.coerceAtLeast(0.015).pow(t) * by.coerceAtLeast(0.015).pow(1.0 - t))
-            return (reflectance * 255.0).roundToInt().coerceIn(0, 255)
+        val first = parseHex(firstHex)
+        val second = parseHex(secondHex)
+
+        fun channel(a: Int, b: Int): Int {
+            if (t == 1f) return a
+            if (t == 0f) return b
+            val reflectanceA = (a / 255.0).coerceAtLeast(0.015)
+            val reflectanceB = (b / 255.0).coerceAtLeast(0.015)
+            val mixed = exp(ln(reflectanceA) * t + ln(reflectanceB) * (1.0 - t))
+            return (mixed * 255.0).roundToInt().coerceIn(0, 255)
         }
-        return android.graphics.Color.rgb(
-            channel(android.graphics.Color.red(a), android.graphics.Color.red(b)),
-            channel(android.graphics.Color.green(a), android.graphics.Color.green(b)),
-            channel(android.graphics.Color.blue(a), android.graphics.Color.blue(b))
-        )
+
+        val red = channel((first shr 16) and 0xFF, (second shr 16) and 0xFF)
+        val green = channel((first shr 8) and 0xFF, (second shr 8) and 0xFF)
+        val blue = channel(first and 0xFF, second and 0xFF)
+        return (0xFF shl 24) or (red shl 16) or (green shl 8) or blue
     }
 
-    private fun Double.pow(power: Float): Double = kotlin.math.exp(kotlin.math.ln(this) * power)
+    private fun parseHex(value: String): Int {
+        val normalized = value.removePrefix("#")
+        require(normalized.length == 6 && normalized.all { it.digitToIntOrNull(16) != null }) {
+            "Pigment color must be a six-digit hex value"
+        }
+        return normalized.toLong(16).toInt()
+    }
 }
