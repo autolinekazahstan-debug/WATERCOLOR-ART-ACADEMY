@@ -83,6 +83,8 @@ class MainActivity : Activity() {
         root.addView(pigmentCatalogCard())
         root.addView(sectionTitle("ПРАКТИЧЕСКИЕ ПРОЕКТЫ", "Работа от натуры к авторской серии"))
         root.addView(projectsCard())
+        root.addView(sectionTitle("МЕТОДИЧЕСКИЙ ПОМОЩНИК", "Подсказки преподавателя офлайн"))
+        root.addView(teacherAssistantCard())
         root.addView(sectionTitle("ПРАКТИКА", "Как заниматься эффективно"))
         root.addView(infoCard("01  Наблюдай", "Смотри на предмет, а не на условный символ. Замечай силуэт, свет, тень и отношения цветов."))
         root.addView(infoCard("02  Делай пробы", "Перед картиной проверяй оттенок, влажность кисти и поведение пигмента на обрезке той же бумаги."))
@@ -337,6 +339,34 @@ class MainActivity : Activity() {
             group.addView(row)
         }
         return group
+    }
+
+    private fun teacherAssistantCard(): View {
+        val box = card()
+        box.addView(text("Выбери тему, чтобы получить объяснение, последовательность упражнения и вопросы для самопроверки.", 13, muted))
+        val spinner = Spinner(this)
+        spinner.adapter = ArrayAdapter(this, android.R.layout.simple_spinner_item, TeacherGuide.topics.map { it.title }).apply {
+            setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item)
+        }
+        box.addView(spinner)
+        box.addView(Button(this).apply {
+            text = "Получить методическую подсказку"
+            setOnClickListener {
+                val topic = TeacherGuide.topics[spinner.selectedItemPosition]
+                val practice = topic.practice.mapIndexed { index, item -> "${index + 1}. $item" }.joinToString("\n")
+                val questions = topic.reviewQuestions.joinToString("\n") { "• $it" }
+                val message = "${topic.explanation}\n\nПРАКТИКА\n$practice\n\nТИПИЧНЫЕ ОШИБКИ\n${topic.commonMistakes}\n\nВОПРОСЫ ДЛЯ РЕФЛЕКСИИ\n$questions"
+                AlertDialog.Builder(this@MainActivity)
+                    .setTitle(topic.title)
+                    .setMessage(message)
+                    .setPositiveButton("Понятно", null)
+                    .show()
+            }
+        })
+        box.addView(text("Справочник работает без интернета. Он даёт методические ориентиры, но не анализирует фотографию и не заменяет обратную связь преподавателя.", 11, muted).apply {
+            setPadding(0, dp(8), 0, 0)
+        })
+        return box
     }
 
     private fun projectsCard(): View {
