@@ -44,6 +44,36 @@ object PigmentMixer {
         return (0xFF shl 24) or (red shl 16) or (green shl 8) or blue
     }
 
+    data class Component(val hex: String, val parts: Float)
+
+    /**
+     * Multi-pigment educational approximation. Parts are relative pigment amounts.
+     * Water dilution moves the estimated reflectance toward white; this is not a
+     * calibrated physical watercolor simulation.
+     */
+    fun mixMany(components: List<Component>, dilution: Float = 0f): Int {
+        require(components.isNotEmpty()) { "At least one pigment is required" }
+        require(components.all { it.parts.isFinite() && it.parts >= 0f }) {
+            "Pigment parts must be finite and non-negative"
+        }
+        val total = components.sumOf { it.parts.toDouble() }
+        require(total > 0.0 && total.isFinite()) { "Total pigment parts must be greater than zero" }
+        require(dilution.isFinite()) { "Dilution must be finite" }
+        val water = dilution.coerceIn(0f, 1f).toDouble()
+        val parsed = components.map { parseHex(it.hex) to it.parts.toDouble() }.filter { it.second > 0.0 }
+
+        fun channel(shift: Int): Int {
+            val reflectance = parsed.sumOf { (color, weight) ->
+                val value = (((color shr shift) and 0xFF) / 255.0).coerceAtLeast(0.015)
+                ln(value) * (weight / total)
+            }.let { exp(it) }
+            val diluted = reflectance + (1.0 - reflectance) * water
+            return (diluted * 255.0).roundToInt().coerceIn(0, 255)
+        }
+
+        return (0xFF shl 24) or (channel(16) shl 16) or (channel(8) shl 8) or channel(0)
+    }
+
     private fun parseHex(value: String): Int {
         val normalized = value.removePrefix("#")
         require(normalized.length == 6 && normalized.all { it.digitToIntOrNull(16) != null }) {
