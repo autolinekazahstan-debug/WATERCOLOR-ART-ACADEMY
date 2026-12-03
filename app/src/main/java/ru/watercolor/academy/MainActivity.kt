@@ -80,6 +80,7 @@ class MainActivity : Activity() {
         root.addView(text("Выбери два пигмента и меняй пропорцию. Экранная смесь учебная и приблизительная: окончательный оттенок проверяй на бумаге своими красками.", 13, muted))
         root.addView(mixerCard())
         root.addView(triPigmentCard())
+        root.addView(pigmentCatalogCard())
         root.addView(sectionTitle("ПРАКТИКА", "Как заниматься эффективно"))
         root.addView(infoCard("01  Наблюдай", "Смотри на предмет, а не на условный символ. Замечай силуэт, свет, тень и отношения цветов."))
         root.addView(infoCard("02  Делай пробы", "Перед картиной проверяй оттенок, влажность кисти и поведение пигмента на обрезке той же бумаги."))
@@ -334,6 +335,32 @@ class MainActivity : Activity() {
             group.addView(row)
         }
         return group
+    }
+
+    private fun pigmentCatalogCard(): View {
+        val box = card()
+        box.addView(text("СПРАВОЧНИК ПИГМЕНТОВ", 11, accent, true))
+        box.addView(text("Свойства зависят от производителя и конкретного пигмента", 15, ink, true).apply {
+            setPadding(0, dp(4), 0, dp(6))
+        })
+        box.addView(text("Характеристики ниже ориентировочные. Сверяй индекс Colour Index и маркировку на тубе, а затем проверяй краску на своей бумаге.", 12, muted))
+        PigmentMixer.pigments.forEach { pigment ->
+            val row = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                setPadding(0, dp(10), 0, dp(10))
+            }
+            val swatch = View(this).apply { background = rounded(Color.parseColor(pigment.hex), 9) }
+            row.addView(swatch, LinearLayout.LayoutParams(dp(42), dp(42)).apply { marginEnd = dp(12) })
+            val details = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+            details.addView(text(pigment.name, 14, ink, true))
+            details.addView(text(pigment.note, 11, muted))
+            details.addView(text("Прозрачность: ${pigment.transparency}", 11, muted))
+            details.addView(text("Грануляция: ${pigment.granulation} · Окрашивание: ${pigment.staining}", 11, muted))
+            row.addView(details, LinearLayout.LayoutParams(0, -2, 1f))
+            box.addView(row)
+        }
+        return box
     }
 
     private fun pigmentChoices(first: Boolean): View {
