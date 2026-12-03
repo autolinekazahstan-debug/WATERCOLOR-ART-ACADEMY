@@ -10,17 +10,24 @@ import kotlin.math.roundToInt
  * paper, concentration, granulation and lighting.
  */
 object PigmentMixer {
-    data class Pigment(val name: String, val hex: String, val note: String)
+    data class Pigment(
+        val name: String,
+        val hex: String,
+        val note: String,
+        val transparency: String,
+        val granulation: String,
+        val staining: String
+    )
 
     val pigments = listOf(
-        Pigment("Лимонная жёлтая", "#F3D34A", "Холодный жёлтый"),
-        Pigment("Кадмий жёлтый", "#F5A623", "Тёплый жёлтый"),
-        Pigment("Ультрамарин", "#344A9A", "Тёплый синий"),
-        Pigment("Фтало-синий", "#168C9A", "Холодный синий"),
-        Pigment("Ализариновый", "#9D294B", "Холодный красный"),
-        Pigment("Кадмий красный", "#D94B3D", "Тёплый красный"),
-        Pigment("Охра", "#B9823B", "Земляной пигмент"),
-        Pigment("Сиена жжёная", "#8B4934", "Земляной пигмент")
+        Pigment("Лимонная жёлтая", "#F3D34A", "Холодный жёлтый", "Обычно полупрозрачная", "Обычно слабая", "От низкой до средней"),
+        Pigment("Кадмий жёлтый", "#F5A623", "Тёплый жёлтый", "Обычно укрывистая", "Обычно слабая", "Средняя"),
+        Pigment("Ультрамарин", "#344A9A", "Тёплый синий", "Прозрачный или полупрозрачный", "Выраженная", "Средняя"),
+        Pigment("Фтало-синий", "#168C9A", "Холодный синий", "Прозрачный", "Обычно слабая", "Высокая"),
+        Pigment("Ализариновый", "#9D294B", "Холодный красный", "Прозрачный", "Обычно слабая", "Высокая"),
+        Pigment("Кадмий красный", "#D94B3D", "Тёплый красный", "Обычно укрывистый", "Обычно слабая", "Средняя"),
+        Pigment("Охра", "#B9823B", "Земляной пигмент", "Полупрозрачная или полуукрывистая", "Слабая или средняя", "Низкая или средняя"),
+        Pigment("Сиена жжёная", "#8B4934", "Земляной пигмент", "Полупрозрачная", "Слабая или средняя", "Средняя")
     )
 
     /** Returns an opaque Android-compatible ARGB color without depending on Android APIs. */
