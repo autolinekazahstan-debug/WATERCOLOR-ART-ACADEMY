@@ -8,6 +8,7 @@ import org.junit.Test
 class AcademyCurriculumTest {
     @Test
     fun courseContainsTwelveWeeks() {
+        assertEquals(24, AcademyCurriculum.lessons.size)
         assertEquals((1..12).toSet(), AcademyCurriculum.lessons.map { it.week }.toSet())
     }
 
