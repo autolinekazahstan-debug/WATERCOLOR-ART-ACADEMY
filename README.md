@@ -36,4 +36,7 @@
 
 ## Статус
 
-Начальная фиксация концепции. Реализация приложения и APK ещё не начаты.
+- В `main` зафиксированы концепция, учебная программа и дорожная карта.
+- Первая Android-реализация находится в draft PR [#1 — Build offline Android foundation](https://github.com/autolinekazahstan-debug/WATERCOLOR-ART-ACADEMY/pull/1).
+- GitHub Actions для head commit PR завершился успешно: unit-тесты и сборка debug APK прошли. [Проверка CI](https://github.com/autolinekazahstan-debug/WATERCOLOR-ART-ACADEMY/actions/runs/47169114786).
+- PR остаётся черновиком и не включён в `main`; установка APK и проверка на реальном телефоне ещё не подтверждены.
